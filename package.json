@@ -1,8 +1,8 @@
 {
-  "name": "gladys-integration-template-js",
+  "name": "gladys-lightify",
   "version": "1.0.0",
   "private": true,
-  "description": "Official starter template to build an external integration for Gladys Assistant with the JavaScript SDK.",
+  "description": "Osram Lightify lights and groups (local gateway protocol) for Gladys Assistant.",
   "type": "module",
   "main": "index.js",
   "scripts": {

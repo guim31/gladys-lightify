@@ -30,6 +30,13 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+The integration stores nothing under `/data` and holds no secret: the Lightify
+gateway protocol has no authentication. It opens one TCP connection, to port
+4000 of the gateway address of its configuration, on the local network, and
+nothing on the internet; anyone who can reach that port can control the lights,
+so keep the gateway on a trusted network. The address appears in the logs,
+never in the repository.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and the Lightify gateway and lights the integration talks to.

@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-11
+
 ### Added
 
 - Osram Lightify lights, strips, panels and plugs in Gladys through the Lightify
@@ -28,3 +30,6 @@ the notes of the version's GitHub Release.
   first, with "All on" and "All off" buttons.
 - "Test the connection" action, configurable transition, names in English,
   French, German or Spanish, documentation in the four languages.
+
+[Unreleased]: https://github.com/guim31/gladys-lightify/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-lightify/releases/tag/v1.0.0

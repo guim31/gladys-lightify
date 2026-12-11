@@ -209,3 +209,27 @@ test('Gladys restarted: devices and states sent again', async (t) => {
   await pause(10);
   assert.ok(world.fake.states.length > before);
 });
+
+test('a new address during a read is read at once, not skipped', async (t) => {
+  const world = await createWorld({ created: true });
+  t.after(() => world.stop());
+  world.gateway.answers = false;
+  const stale = world.bridge.read();
+  world.gateway.answers = true;
+  await world.fake.configUpdated({ host: '127.0.0.1', language: 'en' });
+  await stale;
+  assert.equal(world.bridge.lights.size, 6);
+  assert.equal(world.bridge.connected, true);
+});
+
+test('a light the gateway reports as failed makes the command red', async (t) => {
+  const world = await createWorld({ created: true });
+  t.after(() => world.stop());
+  world.gateway.deviceResult = 1;
+  const ack = await world.fake.setValue(
+    {},
+    { external_id: lightFeature(world, RGBW[0], 'power') },
+    0,
+  );
+  assert.equal(ack.success, false);
+});

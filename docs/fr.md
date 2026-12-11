@@ -118,7 +118,8 @@ Le widget **Ampoules Lightify** montre les ampoules d'un groupe d'un coup
 d'œil, les injoignables d'abord, puis les allumées (avec leur luminosité), puis
 les éteintes, et deux boutons, **Tout allumer** et **Tout éteindre**.
 
-- **Groupe** : un groupe Lightify. Vide : toutes les ampoules de la passerelle.
+- **Groupe ou ampoule** : un groupe ou une ampoule Lightify. Vide : toutes les
+  ampoules de la passerelle.
 - **Afficher les ampoules** : la liste des ampoules.
 - **Afficher les boutons** : les deux boutons.
 

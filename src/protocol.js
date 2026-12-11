@@ -178,7 +178,7 @@ export class MessageParser {
     const messages = [];
     while (this.buffer.length >= 2) {
       const length = this.buffer.readUInt16LE(0) + 2;
-      if (length < HEADER || length > MAX_MESSAGE) {
+      if (length < HEADER + 1 || length > MAX_MESSAGE) {
         throw new Error(`invalid message length ${length - 2}`);
       }
       if (this.buffer.length < length) {

@@ -12,11 +12,12 @@ import { GatewayError, LightifyClient } from './client.js';
 import { groupWanted } from './config.js';
 import { FEATURE, buildDevices, groupCapabilities, groupIds, lightIds } from './devices.js';
 import { ProblemLog } from './problems.js';
-import { KIND, parseGroups, parseLights, request } from './protocol.js';
+import { FLAG, KIND, parseGroups, parseLights, request } from './protocol.js';
 import {
   ActionFailure,
   CONNECTION_TEXT,
   FAILURE,
+  INIT_FAILED,
   checkMessage,
   unreachableMessage,
 } from './texts.js';
@@ -69,6 +70,8 @@ export class Bridge {
     this.lastRead = -Infinity;
     this.lastGroups = -Infinity;
     this.reading = null;
+    this.readingGroups = false;
+    this.offTimers = new Map(); // target → the "off" that ends a fade to 0
     this.pollTimer = null;
     this.afterCommandTimer = null;
     this.widgetTimer = null;
@@ -102,8 +105,11 @@ export class Bridge {
   async reconfigure(config) {
     this.stop();
     this.problems.active.clear(); // a new address deserves its own lines
+    this.reading = null; // a read of the old address must not stand for the new one
     this.lights.clear();
+    this.features.clear();
     this.groups = [];
+    this.groupList = undefined;
     this.states.clear();
     this.devicesKey = null;
     this.connected = null;
@@ -128,6 +134,10 @@ export class Bridge {
     this.pollTimer = null;
     this.afterCommandTimer = null;
     this.widgetTimer = null;
+    for (const timer of this.offTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.offTimers.clear();
     this.client?.close();
     this.client = null;
   }
@@ -148,16 +158,26 @@ export class Bridge {
       return Promise.resolve(false);
     }
     if (this.reading) {
-      return this.reading;
+      // A read without the groups is under way: the groups come right after.
+      return groups && !this.readingGroups
+        ? this.reading.then(() => this.read({ groups: true }))
+        : this.reading;
     }
-    this.reading = this.doRead(groups).finally(() => {
-      this.reading = null;
+    const reading = this.doRead(groups).finally(() => {
+      if (this.reading === reading) {
+        this.reading = null;
+      }
     });
-    return this.reading;
+    this.reading = reading;
+    this.readingGroups = groups;
+    return reading;
   }
 
   /** The read Gladys asks for (onPoll): skipped when the last one is recent. */
   poll() {
+    if (!this.config) {
+      return Promise.resolve(false);
+    }
     if (this.now() - this.lastRead < (this.config.intervalSeconds * 1000) / 2) {
       return Promise.resolve(true);
     }
@@ -444,23 +464,51 @@ export class Bridge {
         this.config?.invalidHost ? CONNECTION_TEXT.invalidHost : CONNECTION_TEXT.noHost,
       );
     }
+    // A new command on a target cancels the "off" that ends a fade.
+    const key = message.body.subarray(0, 8).toString('hex');
+    clearTimeout(this.offTimers.get(key));
+    this.offTimers.delete(key);
+    let answer;
     try {
-      await this.client.request(message);
+      answer = await this.client.request(message);
     } catch (error) {
       if (error instanceof GatewayError && error.reason === 'refused') {
         throw new ActionFailure(FAILURE.refused);
       }
       throw new ActionFailure(FAILURE.notConnected);
     }
+    // A command to a light: one record, its address and a result byte.
+    if (message.flag === FLAG.LIGHT && answer.body.length >= 11 && answer.body[10] !== 0) {
+      throw new ActionFailure(FAILURE.refused);
+    }
+  }
+
+  /** Switches a target off once a fade to 0 is over (in case 0 % only dims). */
+  offAfter(to, seconds) {
+    const message = request.onOff(to, false);
+    const key = message.body.subarray(0, 8).toString('hex');
+    const timer = setTimeout(
+      () => {
+        this.offTimers.delete(key);
+        this.send(message).catch((error) =>
+          logger.debug(`Off after fade not sent: ${error.message}`),
+        );
+      },
+      seconds * 1000 + 500,
+    );
+    timer.unref?.();
+    this.offTimers.set(key, timer);
   }
 
   /** Reads the gateway again shortly after a command (once for a burst). */
-  readSoon() {
+  readSoon(seconds = 0) {
     clearTimeout(this.afterCommandTimer);
+    // After the transition: a value read halfway would make the slider jump.
+    const delay = Math.max(this.timings.afterCommandMs, Math.min(seconds, 5) * 1000 + 500);
     this.afterCommandTimer = setTimeout(() => {
       this.afterCommandTimer = null;
       this.read();
-    }, this.timings.afterCommandMs);
+    }, delay);
     this.afterCommandTimer.unref?.();
   }
 
@@ -520,7 +568,7 @@ export class Bridge {
       default:
         throw new Error(`Unknown feature ${feature.external_id}`);
     }
-    this.readSoon();
+    this.readSoon(known.key === FEATURE.POWER ? 0 : seconds);
   }
 
   /**
@@ -538,6 +586,7 @@ export class Bridge {
       // Off: dim down over the fade (when dimmable), then switch off.
       if (target.caps.dimmable && seconds > 0) {
         await this.send(request.luminance(to, 0, seconds));
+        this.offAfter(to, seconds);
       } else {
         await this.send(request.onOff(to, false));
       }
@@ -557,7 +606,7 @@ export class Bridge {
     }
     if (kelvin !== undefined && target.caps.temperature) {
       const value = Math.round(clamp(kelvin, target.caps.minKelvin, target.caps.maxKelvin));
-      await this.send(request.temperature(to, value, isOn ? seconds : 0));
+      await this.send(request.temperature(to, value, 0)); // at the start
       await this.expect(deviceId, { temperature: value });
     }
     await this.send(request.luminance(to, brightness, seconds));
@@ -592,6 +641,9 @@ export class Bridge {
   // --- The "Test the connection" action ---------------------------------------
 
   async check() {
+    if (!this.config) {
+      throw new ActionFailure(INIT_FAILED);
+    }
     if (!this.config.host) {
       throw new ActionFailure(
         this.config.invalidHost ? CONNECTION_TEXT.invalidHost : CONNECTION_TEXT.noHost,

@@ -122,6 +122,12 @@ export const FAILURE = {
     de: 'Die Farbtemperatur muss zwischen 1900 und 6500 K liegen.',
     es: 'La temperatura de color debe estar entre 1900 y 6500 K.',
   },
+  notFound: {
+    en: 'This Lightify light or group is no longer in the gateway: choose another one.',
+    fr: "Cette ampoule ou ce groupe Lightify n'est plus dans la passerelle : choisissez-en un autre.",
+    de: 'Diese Lightify-Lampe oder -Gruppe ist nicht mehr im Gateway: Wähle eine andere.',
+    es: 'Esta luz o grupo Lightify ya no está en la pasarela: elija otro.',
+  },
   noLights: {
     en: 'No Lightify light to switch.',
     fr: 'Aucune ampoule Lightify à commuter.',
@@ -159,17 +165,18 @@ export function unreachableMessage(host) {
 
 /** Widget toast: lights switched on or off. */
 export function switchedMessage(on, count) {
+  const one = count === 1;
   return on
     ? {
-        en: `${count} lights switched on`,
-        fr: `${count} ampoules allumées`,
-        de: `${count} Lampen eingeschaltet`,
-        es: `${count} luces encendidas`,
+        en: `${count} ${one ? 'light' : 'lights'} switched on`,
+        fr: `${count} ${one ? 'ampoule allumée' : 'ampoules allumées'}`,
+        de: `${count} ${one ? 'Lampe' : 'Lampen'} eingeschaltet`,
+        es: `${count} ${one ? 'luz encendida' : 'luces encendidas'}`,
       }
     : {
-        en: `${count} lights switched off`,
-        fr: `${count} ampoules éteintes`,
-        de: `${count} Lampen ausgeschaltet`,
-        es: `${count} luces apagadas`,
+        en: `${count} ${one ? 'light' : 'lights'} switched off`,
+        fr: `${count} ${one ? 'ampoule éteinte' : 'ampoules éteintes'}`,
+        de: `${count} ${one ? 'Lampe' : 'Lampen'} ausgeschaltet`,
+        es: `${count} ${one ? 'luz apagada' : 'luces apagadas'}`,
       };
 }

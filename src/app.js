@@ -44,7 +44,7 @@ export function registerHandlers(gladys, options = {}) {
 
   gladys.on('connected', async () => {
     try {
-      if (started) {
+      if (started && bridge.config) {
         // A reconnection (Gladys restarted): re-send what Gladys may have lost.
         await bridge.resync();
         return;

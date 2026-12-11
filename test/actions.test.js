@@ -72,6 +72,11 @@ test('scene action: a fade from off starts at 1 %, then reaches the target', asy
   await world.fake.sceneAction('fade_light', { device, brightness: 0, fade: 60 });
   assert.equal(world.gateway.commands().at(-1).body.subarray(8).toString('hex'), '005802');
   assert.equal(world.gateway.light(TUNABLE[0]).on, false);
+  // 0 % is assumed to switch off (python-lightify); an explicit "off" follows
+  // the fade anyway, unless another command comes first.
+  assert.equal(world.bridge.offTimers.size, 1);
+  await world.fake.setValue({}, { external_id: lightFeature(world, TUNABLE[0], 'power') }, 1);
+  assert.equal(world.bridge.offTimers.size, 0);
 
   // A group, at once, without temperature.
   const group = world.gladys.externalIds('group', '1').device;
@@ -136,7 +141,7 @@ test('widget: the lights of a group, out of reach first, and the all on / all of
 
   const tap = await world.fake.widgetAction('lights_overview', 'all_off', {}, { settings });
   assert.equal(tap.success, true);
-  assert.equal((tap.data.message ?? tap.data).fr, '1 ampoules éteintes');
+  assert.equal((tap.data.message ?? tap.data).fr, '1 ampoule éteinte');
   assert.equal(world.gateway.light(TUNABLE[0]).on, false);
 
   // Every light, without the optional blocks.
@@ -156,6 +161,23 @@ test('widget: the lights of a group, out of reach first, and the all on / all of
   assert.deepEqual(validateWidgetContent(offline.data.content), []);
   assert.equal(offline.data.content.components[1].items[0].value, 'Not connected');
   assertFailure(await world.fake.widgetAction('lights_overview', 'all_on', {}, { settings }));
+});
+
+test('widget: one light, or a device no longer in the gateway, never every light', async (t) => {
+  const world = await createWorld({ created: true });
+  t.after(() => world.stop());
+  const settings = { device: world.gladys.externalIds('light', RGBW[0]).device };
+  const tap = await world.fake.widgetAction('lights_overview', 'all_off', {}, { settings });
+  assert.equal((tap.data.message ?? tap.data).en, '1 light switched off');
+  assert.equal(world.gateway.light(RGBW[1]).on, true);
+  const gone = { device: world.gladys.externalIds('group', '9').device };
+  const ack = await world.fake.widgetGet('lights_overview', { settings: gone, language: 'en' });
+  assert.deepEqual(validateWidgetContent(ack.data.content), []);
+  assert.match(ack.data.content.components[1].text, /no longer in the gateway/);
+  assertFailure(
+    await world.fake.widgetAction('lights_overview', 'all_off', {}, { settings: gone }),
+  );
+  assert.equal(world.gateway.light(RGBW[1]).on, true);
 });
 
 test('widget: no gateway configured', async (t) => {

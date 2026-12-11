@@ -74,6 +74,9 @@ export class LightifyClient {
     this.current = item;
     try {
       const socket = await this.open();
+      if (this.closed || this.current !== item) {
+        return; // closed while connecting: the request already failed
+      }
       this.requestId = (this.requestId + 1) >>> 0 || 1;
       item.requestId = this.requestId;
       item.command = item.message.command;
@@ -106,6 +109,13 @@ export class LightifyClient {
       timer.unref?.();
       socket.once('connect', () => {
         clearTimeout(timer);
+        if (this.closed) {
+          socket.destroy();
+          reject(new GatewayError('client closed', 'closed'));
+          return;
+        }
+        // Notices a gateway that restarted without closing the connection.
+        socket.setKeepAlive?.(true, 30000);
         this.parser.reset();
         this.socket = socket;
         resolve(socket);
@@ -145,7 +155,13 @@ export class LightifyClient {
       return;
     }
     for (const message of messages) {
-      const answer = decode(message);
+      let answer;
+      try {
+        answer = decode(message);
+      } catch (error) {
+        this.fail(new GatewayError(`unreadable answer: ${error.message}`, 'closed'));
+        return;
+      }
       const item = this.current;
       // A late answer to a request that timed out: not ours.
       if (!item || answer.requestId !== item.requestId || answer.command !== item.command) {

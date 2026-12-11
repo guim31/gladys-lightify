@@ -48,6 +48,7 @@ function gateway() {
       extra('8418260000b00003', 1, 'Cellar', []),
       extra('8418260000b00004', 8, 'Strip', [5]),
       extra('8418260000b00005', 128, 'IKEA bulb', [5]),
+      extra('8418260000b00008', 10, 'Colour bulb', [5]),
       extra('8418260000b00006', 99, 'Unknown', [], [1, 0, 0]),
       extra('8418260000b00007', 2, '', []),
     ],
@@ -73,7 +74,7 @@ for (const scenario of scenarios) {
     const world = await createWorld({ gateway: gateway(), config: scenario.config });
     t.after(() => world.stop());
     const devices = world.fake.discoveredDevices;
-    assert.equal(devices.length, 20, 'thirteen lights, seven groups');
+    assert.equal(devices.length, 21, 'fourteen lights, seven groups');
 
     const deviceIds = new Set();
     const deviceNames = new Set();
@@ -157,5 +158,5 @@ test('a plug is a switch; a fixed white has no temperature; an empty group dims'
   assert.deepEqual([ikea.min, ikea.max], [2200, 4000]);
   // The mixed group: the widest temperature range of its lights.
   const mixed = byName('Mixed (group)').features.find((f) => f.type === 'temperature');
-  assert.deepEqual([mixed.min, mixed.max], [2200, 4000]);
+  assert.deepEqual([mixed.min, mixed.max], [1900, 6500]);
 });

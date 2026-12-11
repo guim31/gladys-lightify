@@ -61,6 +61,7 @@ export class FakeGateway {
     this.answers = answers;
     this.chunked = chunked;
     this.refuse = null; // a status to answer the commands with
+    this.deviceResult = 0; // the result byte of the light in a command answer
     this.received = [];
     this.clients = new Set();
     this.connections = 0;
@@ -148,7 +149,11 @@ export class FakeGateway {
         this.apply(request);
       }
       // One record: the address of the request and a result byte.
-      body = Buffer.concat([Buffer.from([1, 0]), request.body.subarray(0, 8), Buffer.from([0])]);
+      body = Buffer.concat([
+        Buffer.from([1, 0]),
+        request.body.subarray(0, 8),
+        Buffer.from([this.deviceResult]),
+      ]);
     }
     const answer = encodeAnswer({ command, requestId, status, body });
     if (!this.chunked) {

@@ -53,15 +53,27 @@ const MAX_ROWS = 10; // the core's limit for a status list
 const lang = (language) => (LANGUAGES.includes(language) ? language : 'en');
 const short = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
-/** The group chosen in the settings (null: every light), and its lights. */
+/**
+ * What the widget shows: the group or the light chosen in the settings, every
+ * light when none is chosen, nothing (`found: false`) when the chosen device
+ * is no longer in the gateway — never every light in its place.
+ */
 function scope(bridge, settings = {}) {
-  const group = settings.device
-    ? bridge.groups.find(
-        (entry) => groupIds(bridge.gladys, entry.number).device === settings.device,
-      )
-    : null;
-  const lights = group ? group.members : [...bridge.lights.values()];
-  return { group, lights };
+  const all = [...bridge.lights.values()];
+  if (!settings.device) {
+    return { found: true, group: null, light: null, lights: all };
+  }
+  const group = bridge.groups.find(
+    (entry) => groupIds(bridge.gladys, entry.number).device === settings.device,
+  );
+  if (group) {
+    return { found: true, group, light: null, lights: group.members };
+  }
+  const light = all.find((entry) => lightIds(bridge.gladys, entry.mac).device === settings.device);
+  if (light) {
+    return { found: true, group: null, light, lights: [light] };
+  }
+  return { found: false, group: null, light: null, lights: [] };
 }
 
 const gladysName = (bridge, id) =>
@@ -92,10 +104,13 @@ export const WIDGETS = {
   [WIDGET_KEY]: {
     get(bridge, { settings = {}, language } = {}) {
       const l = lang(language);
-      const { group, lights } = scope(bridge, settings);
-      const heading = group
-        ? (gladysName(bridge, groupIds(bridge.gladys, group.number).device) ?? group.name)
-        : TEXT.allLights[l];
+      const { found, group, light, lights } = scope(bridge, settings);
+      let heading = TEXT.allLights[l];
+      if (group) {
+        heading = gladysName(bridge, groupIds(bridge.gladys, group.number).device) ?? group.name;
+      } else if (light) {
+        heading = gladysName(bridge, settings.device) ?? lightName(light, l);
+      }
       const components = [{ type: 'text', variant: 'heading', text: short(heading, 40) }];
       if (!bridge.config?.host) {
         components.push({ type: 'text', text: CONNECTION_TEXT.noHost[l] });
@@ -106,6 +121,10 @@ export const WIDGETS = {
           type: 'status',
           items: [{ label: TEXT.gateway[l], value: TEXT.disconnected[l], color: 'danger' }],
         });
+        return { ttl_seconds: 60, components };
+      }
+      if (!found) {
+        components.push({ type: 'text', text: FAILURE.notFound[l] });
         return { ttl_seconds: 60, components };
       }
       if (lights.length === 0) {
@@ -154,7 +173,10 @@ export const WIDGETS = {
       if (bridge.connected === false) {
         throw new ActionFailure(FAILURE.notConnected);
       }
-      const { lights } = scope(bridge, settings);
+      const { found, lights } = scope(bridge, settings);
+      if (!found) {
+        throw new ActionFailure(FAILURE.notFound);
+      }
       if (lights.length === 0) {
         throw new ActionFailure(FAILURE.noLights);
       }

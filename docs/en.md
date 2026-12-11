@@ -108,7 +108,8 @@ The **Lightify lights** widget shows the lights of a group at a glance, those
 out of reach first, then those on (with their brightness), then those off, and
 two buttons, **All on** and **All off**.
 
-- **Group**: a Lightify group. Empty: every light of the gateway.
+- **Group or light**: a Lightify group or light. Empty: every light of the
+  gateway.
 - **Show the lights**: the list of the lights.
 - **Show the buttons**: the two buttons.
 

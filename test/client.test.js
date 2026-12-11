@@ -112,3 +112,29 @@ test('a closed client refuses requests and fails those waiting', async (t) => {
   await assert.rejects(queued, { reason: 'closed' });
   await assert.rejects(client.request(request.allLights()), { reason: 'closed' });
 });
+
+test('a too short answer closes the link instead of crashing', async (t) => {
+  const server = net.createServer((socket) => {
+    socket.on('data', () => socket.write(Buffer.from([6, 0, 1, 0x13, 1, 0, 0, 0])));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const client = new LightifyClient({
+    host: '127.0.0.1',
+    port: server.address().port,
+    timings: TIMINGS,
+  });
+  t.after(() => {
+    client.close();
+    server.close();
+  });
+  await assert.rejects(client.request(request.allLights()), { reason: 'closed' });
+});
+
+test('closed while connecting: the command is never sent', async (t) => {
+  const { gateway, client } = await setup(t);
+  const pending = client.request(request.onOff({ group: 1 }, false));
+  client.close();
+  await assert.rejects(pending, { reason: 'closed' });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(gateway.commands().length, 0);
+});

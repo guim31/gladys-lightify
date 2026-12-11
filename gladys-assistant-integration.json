@@ -496,16 +496,16 @@
           "type": "select",
           "source": "devices",
           "label": {
-            "en": "Group",
-            "fr": "Groupe",
-            "de": "Gruppe",
-            "es": "Grupo"
+            "en": "Group or light",
+            "fr": "Groupe ou ampoule",
+            "de": "Gruppe oder Lampe",
+            "es": "Grupo o luz"
           },
           "description": {
-            "en": "A Lightify group. Empty: every light of the gateway.",
-            "fr": "Un groupe Lightify. Vide : toutes les ampoules de la passerelle.",
-            "de": "Eine Lightify-Gruppe. Leer: alle Lampen des Gateways.",
-            "es": "Un grupo Lightify. Vacío: todas las luces de la pasarela."
+            "en": "A Lightify group or light. Empty: every light of the gateway.",
+            "fr": "Un groupe ou une ampoule Lightify. Vide : toutes les ampoules de la passerelle.",
+            "de": "Eine Lightify-Gruppe oder -Lampe. Leer: alle Lampen des Gateways.",
+            "es": "Un grupo o una luz Lightify. Vacío: todas las luces de la pasarela."
           },
           "required": false
         },

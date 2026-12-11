@@ -114,7 +114,8 @@ Das Widget **Lightify-Lampen** zeigt die Lampen einer Gruppe auf einen Blick,
 zuerst die nicht erreichbaren, dann die eingeschalteten (mit Helligkeit), dann
 die ausgeschalteten, und zwei Schaltflächen, **Alle an** und **Alle aus**.
 
-- **Gruppe**: eine Lightify-Gruppe. Leer: alle Lampen des Gateways.
+- **Gruppe oder Lampe**: eine Lightify-Gruppe oder -Lampe. Leer: alle Lampen des
+  Gateways.
 - **Lampen anzeigen**: die Liste der Lampen.
 - **Schaltflächen anzeigen**: die zwei Schaltflächen.
 

@@ -114,7 +114,8 @@ El widget **Luces Lightify** muestra las luces de un grupo de un vistazo,
 primero las inaccesibles, luego las encendidas (con su brillo) y luego las
 apagadas, y dos botones, **Encender todo** y **Apagar todo**.
 
-- **Grupo**: un grupo Lightify. Vacío: todas las luces de la pasarela.
+- **Grupo o luz**: un grupo o una luz Lightify. Vacío: todas las luces de la
+  pasarela.
 - **Mostrar las luces**: la lista de las luces.
 - **Mostrar los botones**: los dos botones.
 

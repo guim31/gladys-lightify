@@ -81,6 +81,7 @@ export class Bridge {
   // --- Life cycle ---------------------------------------------------------
 
   async start(config) {
+    this.stop(); // a second start (two quick connections) must not leave a client behind
     this.config = config;
     if (!config.host) {
       await this.setStatus(
@@ -464,10 +465,12 @@ export class Bridge {
         this.config?.invalidHost ? CONNECTION_TEXT.invalidHost : CONNECTION_TEXT.noHost,
       );
     }
-    // A new command on a target cancels the "off" that ends a fade.
-    const key = message.body.subarray(0, 8).toString('hex');
-    clearTimeout(this.offTimers.get(key));
-    this.offTimers.delete(key);
+    // A new command on a target cancels the "off" that ends a fade, on it, on
+    // its groups (a light) or on its lights (a group).
+    for (const key of this.relatedKeys(message)) {
+      clearTimeout(this.offTimers.get(key));
+      this.offTimers.delete(key);
+    }
     let answer;
     try {
       answer = await this.client.request(message);
@@ -481,6 +484,25 @@ export class Bridge {
     if (message.flag === FLAG.LIGHT && answer.body.length >= 11 && answer.body[10] !== 0) {
       throw new ActionFailure(FAILURE.refused);
     }
+  }
+
+  relatedKeys(message) {
+    const keyOf = (to) => request.onOff(to, false).body.subarray(0, 8).toString('hex');
+    const keys = [message.body.subarray(0, 8).toString('hex')];
+    if (message.flag === FLAG.LIGHT) {
+      const mac = Buffer.from(message.body.subarray(0, 8)).reverse().toString('hex');
+      for (const group of this.lights.get(mac)?.groups ?? []) {
+        keys.push(keyOf({ group }));
+      }
+    } else {
+      const number = message.body.readUInt16LE(0);
+      for (const light of this.lights.values()) {
+        if (light.groups.includes(number)) {
+          keys.push(keyOf({ light: light.mac }));
+        }
+      }
+    }
+    return keys;
   }
 
   /** Switches a target off once a fade to 0 is over (in case 0 % only dims). */

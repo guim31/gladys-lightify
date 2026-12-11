@@ -77,6 +77,15 @@ test('scene action: a fade from off starts at 1 %, then reaches the target', asy
   assert.equal(world.bridge.offTimers.size, 1);
   await world.fake.setValue({}, { external_id: lightFeature(world, TUNABLE[0], 'power') }, 1);
   assert.equal(world.bridge.offTimers.size, 0);
+  // A fade of a group to 0, then one of its lights switched on: not switched off later.
+  await world.fake.sceneAction('fade_light', {
+    device: world.gladys.externalIds('group', '2').device,
+    brightness: 0,
+    fade: 60,
+  });
+  assert.equal(world.bridge.offTimers.size, 1);
+  await world.fake.setValue({}, { external_id: lightFeature(world, TUNABLE[1], 'power') }, 1);
+  assert.equal(world.bridge.offTimers.size, 0);
 
   // A group, at once, without temperature.
   const group = world.gladys.externalIds('group', '1').device;

@@ -1,169 +1,167 @@
 // -----------------------------------------------------------------------------
-// Dashboard widgets (SDK v0.14+, Gladys 5.1+).
-//
-// A widget puts the integration's own data on the Gladys dashboard without a
-// dedicated core widget. The manifest `widgets` field declares its identity
-// (key, label, icon, optional per-instance `settings`); at runtime the
-// integration returns a DECLARATIVE content — `text`, `value`, `gauge`,
-// `status`, `chart`, `card-list`, `image`, `button` — that the core renders
-// with its own theme, dark mode and translations. No HTML, no CSS.
-//
-// Each entry of WIDGETS is keyed by the widget `key` and exposes:
-//   - get(gladys, { settings, language, units, config }): the content,
-//     registered by index.js with `gladys.onWidgetGet(key, ...)`;
-//   - action(gladys, { actionKey, params, settings, config }) (optional): a
-//     tapped `button` carrying an `action`, registered with
-//     `gladys.onWidgetAction`.
-//
-// Check your contents in the tests with `validateWidgetContent` (exported by
-// the SDK, see test/widgets.test.js), or run with DEBUG=gladys-integration-sdk
-// to have the SDK log every violation of the vocabulary and the budget.
+// Dashboard widget (manifest `widgets`, Gladys 5.1+): the lights of a group
+// (or of the whole gateway) at a glance, those out of reach first (a bulb
+// switched off at the wall stops answering), and two buttons to switch them
+// all on or off.
 // -----------------------------------------------------------------------------
 
-import {
-  createLogger,
-  DEVICE_FEATURE_CATEGORIES,
-  DEVICE_TRANSPORTS,
-  WIDGET_COLORS,
-} from '@gladysassistant/integration-sdk';
-import { identifyDevice } from './devices/index.js';
-import { weatherStation } from './devices/weatherStation.js';
-import { plug } from './devices/plug.js';
-import { light } from './devices/light.js';
+import { WIDGET_KEY } from './bridge.js';
+import { LANGUAGES } from './config.js';
+import { groupIds, lightIds, lightName } from './devices.js';
+import { ActionFailure, CONNECTION_TEXT, FAILURE, switchedMessage } from './texts.js';
 
-const logger = createLogger({ name: 'widgets' });
-
-// Widget key, as declared in the manifest `widgets` field.
-export const DEMO_STATUS_WIDGET = 'demo_status';
-
-// Keys of the `button` actions the demo_status content declares.
-const DEMO_STATUS_ACTIONS = { IDENTIFY_LIGHT: 'identify_light' };
-
-// How the plug transport reads in the status list.
-const TRANSPORT_STATUS = {
-  [DEVICE_TRANSPORTS.LOCAL]: { value: { en: 'Local', fr: 'Locale' }, color: WIDGET_COLORS.SUCCESS },
-  [DEVICE_TRANSPORTS.CLOUD]: { value: { en: 'Cloud', fr: 'Cloud' }, color: WIDGET_COLORS.INFO },
-  [DEVICE_TRANSPORTS.UNREACHABLE]: {
-    value: { en: 'Unreachable', fr: 'Injoignable' },
-    color: WIDGET_COLORS.DANGER,
+export const TEXT = {
+  allLights: {
+    en: 'Lightify lights',
+    fr: 'Ampoules Lightify',
+    de: 'Lightify-Lampen',
+    es: 'Luces Lightify',
+  },
+  summary: {
+    en: 'Lights on',
+    fr: 'Ampoules allumées',
+    de: 'Eingeschaltete Lampen',
+    es: 'Luces encendidas',
+  },
+  on: { en: 'On', fr: 'Allumée', de: 'An', es: 'Encendida' },
+  off: { en: 'Off', fr: 'Éteinte', de: 'Aus', es: 'Apagada' },
+  unreachable: {
+    en: 'Out of reach',
+    fr: 'Injoignable',
+    de: 'Nicht erreichbar',
+    es: 'Inaccesible',
+  },
+  gateway: { en: 'Gateway', fr: 'Passerelle', de: 'Gateway', es: 'Pasarela' },
+  disconnected: {
+    en: 'Not connected',
+    fr: 'Non connectée',
+    de: 'Nicht verbunden',
+    es: 'No conectada',
+  },
+  allOn: { en: 'All on', fr: 'Tout allumer', de: 'Alle an', es: 'Encender todo' },
+  allOff: { en: 'All off', fr: 'Tout éteindre', de: 'Alle aus', es: 'Apagar todo' },
+  noLight: {
+    en: 'No Lightify light found yet.',
+    fr: 'Aucune ampoule Lightify trouvée pour le moment.',
+    de: 'Noch keine Lightify-Lampe gefunden.',
+    es: 'Todavía no se ha encontrado ninguna luz Lightify.',
   },
 };
 
-// A live tile references a feature by its external_id: read it from the
-// discovery payload itself, so the widget and the device never disagree.
-function featureExternalId(gladys, config, blueprint, category) {
-  const device = blueprint.buildDevice(gladys, config);
-  return device.features.find((feature) => feature.category === category).external_id;
+const MAX_ROWS = 10; // the core's limit for a status list
+
+const lang = (language) => (LANGUAGES.includes(language) ? language : 'en');
+const short = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+/** The group chosen in the settings (null: every light), and its lights. */
+function scope(bridge, settings = {}) {
+  const group = settings.device
+    ? bridge.groups.find(
+        (entry) => groupIds(bridge.gladys, entry.number).device === settings.device,
+      )
+    : null;
+  const lights = group ? group.members : [...bridge.lights.values()];
+  return { group, lights };
 }
 
-function plugConnectionStatus(gladys, config) {
-  const { transport, degraded } = plug.transport(gladys, config);
-  const { value, color } = TRANSPORT_STATUS[transport];
-  if (degraded) {
-    return {
-      value: { en: `${value.en} (degraded mode)`, fr: `${value.fr} (mode dégradé)` },
-      color: WIDGET_COLORS.WARNING,
-    };
+const gladysName = (bridge, id) =>
+  bridge.gladys.devices?.find((device) => device.external_id === id)?.name;
+
+function row(bridge, light, l) {
+  const label = short(
+    gladysName(bridge, lightIds(bridge.gladys, light.mac).device) ?? lightName(light, l),
+    40,
+  );
+  if (!light.reachable) {
+    return { label, value: TEXT.unreachable[l], color: 'danger' };
   }
-  return { value, color };
+  if (!light.on) {
+    return { label, value: TEXT.off[l], color: 'neutral' };
+  }
+  return {
+    label,
+    value: light.dimmable ? `${TEXT.on[l]} · ${light.brightness} %` : TEXT.on[l],
+    color: 'success',
+  };
 }
+
+// Out of reach first, then on, then off; by name within each.
+const rank = (light) => (!light.reachable ? 0 : light.on ? 1 : 2);
 
 export const WIDGETS = {
-  [DEMO_STATUS_WIDGET]: {
-    // `settings` holds the per-instance values of the declared `settings`
-    // (none here); `language` and `units` are those of the user viewing the
-    // dashboard, for the values you format yourself. Multi-language objects
-    // (`{ en, fr }`) are picked by the core, like everywhere else.
-    async get(gladys, { config }) {
-      logger.debug(`onWidgetGet <- ${DEMO_STATUS_WIDGET}`);
-      return {
-        // Reload policy: the computed parts below only change with the
-        // config, and index.js nudges the widget on every (re)connection and
-        // config update (see refreshWidgets) — the TTL is just a safety net.
-        ttl_seconds: 300,
-        components: [
-          // Device-bound tiles: LIVE, they follow the published states over
-          // the core's real-time path. No TTL, no nudge involved.
-          {
-            type: 'value',
-            label: { en: 'Temperature', fr: 'Température' },
-            icon: 'thermometer',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              weatherStation,
-              DEVICE_FEATURE_CATEGORIES.TEMPERATURE_SENSOR,
-            ),
-          },
-          {
-            type: 'value',
-            label: { en: 'Office plug', fr: 'Prise du bureau' },
-            icon: 'zap',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              plug,
-              DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
-            ),
-          },
-          // Computed rows: what the integration knows that no device feature
-          // carries. Served from the core cache until the TTL or a nudge.
-          {
-            type: 'status',
-            items: [
-              {
-                label: { en: 'Plug connection', fr: 'Connexion de la prise' },
-                icon: 'wifi',
-                ...plugConnectionStatus(gladys, config),
-              },
-              {
-                label: { en: 'Observed location', fr: 'Position observée' },
-                icon: 'map-pin',
-                value: `${config.latitude.toFixed(2)}, ${config.longitude.toFixed(2)}`,
-                color: WIDGET_COLORS.NEUTRAL,
-              },
-            ],
-          },
-          // `params` are declared HERE and sent back as-is: the handler never
-          // receives user input (a dashboard can hang on a public wall).
+  [WIDGET_KEY]: {
+    get(bridge, { settings = {}, language } = {}) {
+      const l = lang(language);
+      const { group, lights } = scope(bridge, settings);
+      const heading = group
+        ? (gladysName(bridge, groupIds(bridge.gladys, group.number).device) ?? group.name)
+        : TEXT.allLights[l];
+      const components = [{ type: 'text', variant: 'heading', text: short(heading, 40) }];
+      if (!bridge.config?.host) {
+        components.push({ type: 'text', text: CONNECTION_TEXT.noHost[l] });
+        return { ttl_seconds: 300, components };
+      }
+      if (bridge.connected === false) {
+        components.push({
+          type: 'status',
+          items: [{ label: TEXT.gateway[l], value: TEXT.disconnected[l], color: 'danger' }],
+        });
+        return { ttl_seconds: 60, components };
+      }
+      if (lights.length === 0) {
+        components.push({ type: 'text', text: TEXT.noLight[l] });
+        return { ttl_seconds: 60, components };
+      }
+      if (settings.show_lights !== false) {
+        const sorted = [...lights].sort(
+          (a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name),
+        );
+        const lit = lights.filter((light) => light.reachable && light.on).length;
+        const items = [
+          { label: TEXT.summary[l], value: `${lit} / ${lights.length}`, color: 'info' },
+          ...sorted.slice(0, MAX_ROWS - 1).map((light) => row(bridge, light, l)),
+        ];
+        components.push({ type: 'status', items });
+      }
+      if (settings.show_buttons !== false) {
+        components.push(
           {
             type: 'button',
-            label: { en: 'Identify the light', fr: 'Identifier la lampe' },
-            icon: 'eye',
+            label: TEXT.allOn[l],
+            icon: 'sun',
             style: 'secondary',
-            action: {
-              key: DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT,
-              params: { device: light.deviceExternalId(gladys) },
-            },
+            action: { key: 'all_on' },
           },
-        ],
-      };
+          {
+            type: 'button',
+            label: TEXT.allOff[l],
+            icon: 'moon',
+            style: 'secondary',
+            action: { key: 'all_off' },
+          },
+        );
+      }
+      return { ttl_seconds: 60, components };
     },
 
-    // Resolve an optional toast (string or multi-language object, ≤ 200
-    // characters). After a successful action the core drops the cached
-    // content and every open dashboard refetches it: no nudge needed.
-    async action(gladys, { actionKey, params, config }) {
-      logger.info(`onWidgetAction <- ${DEMO_STATUS_WIDGET}.${actionKey}`);
-      if (actionKey === DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT) {
-        return identifyDevice(gladys, params.device, config);
+    async action(bridge, { actionKey, settings = {} }) {
+      if (actionKey !== 'all_on' && actionKey !== 'all_off') {
+        throw new ActionFailure(FAILURE.noLights);
       }
-      // Throwing acks the action as failed: the message reaches the user.
-      throw new Error(`Unknown widget action: ${actionKey}`);
+      if (!bridge.config?.host) {
+        throw new ActionFailure(CONNECTION_TEXT.noHost);
+      }
+      if (bridge.connected === false) {
+        throw new ActionFailure(FAILURE.notConnected);
+      }
+      const { lights } = scope(bridge, settings);
+      if (lights.length === 0) {
+        throw new ActionFailure(FAILURE.noLights);
+      }
+      const on = actionKey === 'all_on';
+      const count = await bridge.switchLights(lights, on);
+      bridge.refreshWidget();
+      return switchedMessage(on, count);
     },
   },
 };
-
-/**
- * Freshness nudge: ask the core to re-pull every widget NOW instead of
- * waiting for the content TTL. Call it when you KNOW a computed content
- * changed (here: the config, which drives the plug transport and the observed
- * location) — and after every (re)connection, since the nudges are
- * fire-and-forget: rate-limited core-side to 1 per 10 s per widget, dropped
- * silently while disconnected.
- */
-export function refreshWidgets(gladys) {
-  for (const key of Object.keys(WIDGETS)) {
-    gladys.requestWidgetRefresh(key);
-  }
-}

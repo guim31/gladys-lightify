@@ -31,16 +31,20 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+index.js                          SDK wiring only (src/app.js registers the handlers)
+src/app.js                        every SDK handler, on the real SDK or its fake
+src/protocol.js                   Lightify binary protocol: requests, parsers, answer encoders
+src/client.js                     TCP link to the gateway: one request at a time, timeouts
+src/bridge.js                     reads, devices, states, commands, triggers, check
+src/devices.js                    Gladys devices of the lights and groups
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+src/scenes.js                     scene action `fade_light`
+src/widgets.js                    dashboard widget `lights_overview`
+src/texts.js / src/problems.js    texts in four languages / one log line per failure
+gladys-assistant-integration.json manifest
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys
+test/helpers/fakeGateway.js       fake gateway on 127.0.0.1, seeded from real captures
+test/fixtures/lightify/           answers of a real gateway (node-lightify, MACs replaced)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -259,3 +263,26 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## Osram Lightify
+
+- **Protocol** (python-lightify, the library of HA's `osramlightify`; node-lightify): TCP 4000,
+  little-endian, `length(2) flag(1) command(1) request id(4) body`. The gateway echoes command
+  and id; its body starts with a status byte (0 = OK) then a record count. `0x13` all lights
+  (50-byte records: short address, MAC LE, type, firmware BE, online, group mask, on,
+  brightness, kelvin, RGBA, name 16, last seen), `0x1E` groups (18 bytes), `0x31` brightness
+  (%, transition in tenths), `0x32` on/off, `0x33` kelvin, `0x36` RGBA. Flag 0 + 8-byte MAC for
+  a light, flag 2 + group number on 8 bytes for a group. The lists are asked with flag 0, as in
+  the node-lightify captures (python-lightify sends 2: both are said to work).
+- **Not checked on hardware**: group command answers, the status codes of a refusal, the
+  behaviour of a command sent to an unreachable light, `luminance 0` switching off (python-lightify
+  assumes it). The `online` byte reads 2 in the captures; 0 is taken as out of reach.
+- The gateway **never pushes**: one `0x13` read per interval (5-60 s, own timer,
+  `should_poll: false`), groups every 10 min. Requests are serialized (python-lightify locks
+  too). A light out of reach is published **off** (its power is cut), with a trigger.
+- Temperature published in **kelvin** (unit `kelvin`, model range): 2700-6500 tunable white,
+  1900-6500 RGBW, 2200-4000 type 128 (IKEA). Colour as `0xRRGGBB`.
+- Types 31/32 (sensors) and 64-68 (switches) are left out; an unknown type is guessed as
+  python-lightify does (rgb `1,0,0` → tunable white, else RGBW).
+- States are only published for the devices added in Gladys (`gladys.devices`);
+  `onDeviceCreated` sends the rest.

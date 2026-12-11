@@ -1,41 +1,53 @@
 // -----------------------------------------------------------------------------
-// Scene actions (SDK v0.14+, Gladys 5.1+).
+// Scene action handlers (manifest `scene_actions`, Gladys 5.1+).
 //
-// A scene action is an OPERATION a scene author places in a scene, with
-// parameters and a result: "identify this device", "take a snapshot", "clean
-// these rooms". Each one is declared in the manifest `scene_actions` field
-// (key, label, `fields` in the config_schema grammar, scalar `outputs`) and
-// handled here, keyed by that same `key`; index.js registers every entry with
-// `gladys.onSceneAction(key, ...)`.
-//
-// Scene TRIGGERS are the other direction ("this happened"): they are fired by
-// the device that observes the event, see src/devices/motionSensor.js.
-//
-// The rules that matter:
-//   - `fields` arrive RESOLVED: scene variables substituted, defaults applied,
-//     validated by the core; a `"source": "devices"` field is the chosen
-//     device external_id;
-//   - resolve an object of the declared `outputs` (scalars only), readable by
-//     the following actions of the scene, or `undefined` for none. Keys not
-//     declared in the manifest are dropped by the core;
-//   - throwing fails THIS action only: the scene logs it and continues. A
-//     scene action is never a condition: return an output and let the scene
-//     author gate on it;
-//   - never fire a scene event as a consequence of a received action: a scene
-//     bound to that event would loop through the integration.
+// Gladys scenes already switch a light, set its brightness or its colour
+// through the device features. `fade_light` adds what they cannot: the fade
+// of the Lightify gateway, up to an hour (a wake-up light, a slow evening
+// dim), with an optional white temperature.
 // -----------------------------------------------------------------------------
 
-import { createLogger } from '@gladysassistant/integration-sdk';
-import { signalDevice } from './devices/index.js';
+import { ActionFailure, FAILURE } from './texts.js';
 
-const logger = createLogger({ name: 'scenes' });
+export const MAX_FADE = 3600;
+export const KELVIN_RANGE = [1900, 6500];
+
+const empty = (raw) => raw === undefined || raw === null || raw === '';
+
+/** A number typed in a scene: a number or a decimal text (comma accepted). */
+function parseNumber(raw) {
+  if (typeof raw === 'number') {
+    return raw;
+  }
+  const text = String(raw).trim().replace(',', '.');
+  return /^-?\d+(\.\d+)?$/.test(text) ? Number(text) : NaN;
+}
+
+export function parseFields(fields = {}) {
+  const brightness = parseNumber(fields.brightness);
+  if (!Number.isInteger(brightness) || brightness < 0 || brightness > 100) {
+    throw new ActionFailure(FAILURE.badBrightness);
+  }
+  const seconds = empty(fields.fade) ? 0 : parseNumber(fields.fade);
+  if (!(seconds >= 0 && seconds <= MAX_FADE)) {
+    throw new ActionFailure(FAILURE.badFade);
+  }
+  let kelvin;
+  if (!empty(fields.temperature)) {
+    kelvin = parseNumber(fields.temperature);
+    if (!(kelvin >= KELVIN_RANGE[0] && kelvin <= KELVIN_RANGE[1])) {
+      throw new ActionFailure(FAILURE.badTemperature);
+    }
+  }
+  return { brightness, seconds, kelvin };
+}
 
 export const SCENE_ACTIONS = {
-  // The ack is awaited under the action's `timeout_seconds` (15 s in the
-  // manifest), counted from the moment the scene reaches the action.
-  async identify_device(gladys, { fields, config }) {
-    logger.info(`Scene action identify_device <- ${fields.device}`);
-    const signalled = await signalDevice(gladys, fields.device, config);
-    return { signalled };
+  async fade_light(bridge, { fields = {} }) {
+    if (typeof fields.device !== 'string' || !bridge.targetOf(fields.device)) {
+      throw new ActionFailure(FAILURE.notLight);
+    }
+    await bridge.fade(fields.device, parseFields(fields));
+    return {};
   },
 };

@@ -1,177 +1,539 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Osram Lightify",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Osram Lightify bulbs, strips and groups through the gateway, locally: on/off, dimming, colors.",
+    "fr": "Ampoules, rubans et groupes Osram Lightify via la passerelle, en local : marche, variation, couleur.",
+    "de": "Osram-Lightify-Lampen, -Streifen und -Gruppen lokal über das Gateway: Schalten, Dimmen, Farben.",
+    "es": "Bombillas, tiras y grupos Osram Lightify vía la pasarela, en local: encendido, regulación, colores."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-lightify:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-lightify/main/cover.png",
+  "categories": ["lighting"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Your Lightify gateway",
+        "fr": "Votre passerelle Lightify",
+        "de": "Dein Lightify-Gateway",
+        "es": "Su pasarela Lightify"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Gladys reads and drives the lights paired with your Lightify gateway on your network (TCP port 4000), without the Osram cloud, which is closed. Give the gateway a fixed IP address in your router.",
+        "fr": "Gladys lit et pilote les ampoules appairées à votre passerelle Lightify sur votre réseau (port TCP 4000), sans le cloud Osram, qui est fermé. Donnez à la passerelle une adresse IP fixe dans votre box.",
+        "de": "Gladys liest und steuert die mit deinem Lightify-Gateway gekoppelten Lampen in deinem Netzwerk (TCP-Port 4000), ohne die geschlossene Osram-Cloud. Gib dem Gateway in deinem Router eine feste IP-Adresse.",
+        "es": "Gladys lee y controla las luces emparejadas con su pasarela Lightify en su red (puerto TCP 4000), sin la nube de Osram, que está cerrada. Asigne a la pasarela una dirección IP fija en su router."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/guim31/gladys-lightify/blob/main/docs/en.md",
+          "label": {
+            "en": "Setup guide",
+            "fr": "Guide d'installation",
+            "de": "Installationsanleitung",
+            "es": "Guía de instalación"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "host",
+      "type": "string",
+      "label": {
+        "en": "Gateway address",
+        "fr": "Adresse de la passerelle",
+        "de": "Gateway-Adresse",
+        "es": "Dirección de la pasarela"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "description": {
+        "en": "IP address (or host name) of the Lightify gateway.",
+        "fr": "Adresse IP (ou nom d'hôte) de la passerelle Lightify.",
+        "de": "IP-Adresse (oder Hostname) des Lightify-Gateways.",
+        "es": "Dirección IP (o nombre de host) de la pasarela Lightify."
+      },
+      "placeholder": {
+        "en": "e.g. 192.168.1.60",
+        "fr": "ex. 192.168.1.60",
+        "de": "z. B. 192.168.1.60",
+        "es": "p. ej. 192.168.1.60"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
+      "key": "interval",
       "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "label": {
+        "en": "Reading interval",
+        "fr": "Intervalle de lecture",
+        "de": "Leseintervall",
+        "es": "Intervalo de lectura"
+      },
+      "description": {
+        "en": "The gateway does not report changes by itself: Gladys reads every light at this interval.",
+        "fr": "La passerelle ne signale pas d'elle-même les changements : Gladys relit toutes les ampoules à cet intervalle.",
+        "de": "Das Gateway meldet Änderungen nicht von selbst: Gladys liest alle Lampen in diesem Abstand.",
+        "es": "La pasarela no informa por sí misma de los cambios: Gladys lee todas las luces con este intervalo."
+      },
       "required": false,
-      "default": "celsius",
+      "default": "10",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "5",
+          "label": {
+            "en": "Every 5 seconds",
+            "fr": "Toutes les 5 secondes",
+            "de": "Alle 5 Sekunden",
+            "es": "Cada 5 segundos"
+          }
+        },
+        {
+          "value": "10",
+          "label": {
+            "en": "Every 10 seconds",
+            "fr": "Toutes les 10 secondes",
+            "de": "Alle 10 Sekunden",
+            "es": "Cada 10 segundos"
+          }
+        },
+        {
+          "value": "30",
+          "label": {
+            "en": "Every 30 seconds",
+            "fr": "Toutes les 30 secondes",
+            "de": "Alle 30 Sekunden",
+            "es": "Cada 30 segundos"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "Every minute",
+            "fr": "Toutes les minutes",
+            "de": "Jede Minute",
+            "es": "Cada minuto"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "import_groups",
+      "type": "boolean",
+      "label": {
+        "en": "Import the groups",
+        "fr": "Importer les groupes",
+        "de": "Gruppen importieren",
+        "es": "Importar los grupos"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "One Gladys device per Lightify group: one command for all its lights.",
+        "fr": "Un appareil Gladys par groupe Lightify : une commande pour toutes ses ampoules.",
+        "de": "Ein Gladys-Gerät pro Lightify-Gruppe: ein Befehl für alle ihre Lampen.",
+        "es": "Un dispositivo Gladys por grupo Lightify: una orden para todas sus luces."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": true
+    },
+    {
+      "key": "groups",
+      "type": "string",
+      "label": {
+        "en": "Groups to import",
+        "fr": "Groupes à importer",
+        "de": "Zu importierende Gruppen",
+        "es": "Grupos que importar"
+      },
+      "description": {
+        "en": "Names or numbers separated by commas. Empty: every group.",
+        "fr": "Noms ou numéros séparés par des virgules. Vide : tous les groupes.",
+        "de": "Namen oder Nummern, durch Kommas getrennt. Leer: alle Gruppen.",
+        "es": "Nombres o números separados por comas. Vacío: todos los grupos."
+      },
+      "placeholder": {
+        "en": "e.g. Living room, 3",
+        "fr": "ex. Salon, 3",
+        "de": "z. B. Wohnzimmer, 3",
+        "es": "p. ej. Salón, 3"
+      },
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "transition",
+      "type": "select",
+      "label": {
+        "en": "Transition",
+        "fr": "Transition",
+        "de": "Übergang",
+        "es": "Transición"
+      },
+      "description": {
+        "en": "Duration of the brightness, color and temperature changes sent by Gladys.",
+        "fr": "Durée des changements de luminosité, de couleur et de température envoyés par Gladys.",
+        "de": "Dauer der von Gladys gesendeten Helligkeits-, Farb- und Temperaturänderungen.",
+        "es": "Duración de los cambios de brillo, color y temperatura enviados por Gladys."
+      },
+      "required": false,
+      "default": "0.5",
+      "options": [
+        {
+          "value": "0",
+          "label": {
+            "en": "None",
+            "fr": "Aucune",
+            "de": "Keiner",
+            "es": "Ninguna"
+          }
+        },
+        {
+          "value": "0.5",
+          "label": {
+            "en": "0.5 s",
+            "fr": "0,5 s",
+            "de": "0,5 s",
+            "es": "0,5 s"
+          }
+        },
+        {
+          "value": "1",
+          "label": {
+            "en": "1 s",
+            "fr": "1 s",
+            "de": "1 s",
+            "es": "1 s"
+          }
+        },
+        {
+          "value": "2",
+          "label": {
+            "en": "2 s",
+            "fr": "2 s",
+            "de": "2 s",
+            "es": "2 s"
+          }
+        },
+        {
+          "value": "5",
+          "label": {
+            "en": "5 s",
+            "fr": "5 s",
+            "de": "5 s",
+            "es": "5 s"
+          }
+        }
+      ]
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the device names",
+        "fr": "Langue des noms des appareils",
+        "de": "Sprache der Gerätenamen",
+        "es": "Idioma de los nombres de los dispositivos"
+      },
+      "description": {
+        "en": "Names given to new features and unnamed devices (Light, Brightness, Color...).",
+        "fr": "Noms donnés aux nouvelles fonctionnalités et aux appareils sans nom (Éclairage, Luminosité, Couleur…).",
+        "de": "Namen für neue Funktionen und unbenannte Geräte (Licht, Helligkeit, Farbe…).",
+        "es": "Nombres dados a las nuevas funciones y a los dispositivos sin nombre (Luz, Brillo, Color…)."
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "check",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "description": {
+        "en": "Reads the gateway and counts its lights, those in reach, and its groups.",
+        "fr": "Lit la passerelle et compte ses ampoules, celles qui sont joignables, et ses groupes.",
+        "de": "Liest das Gateway und zählt seine Lampen, die erreichbaren und seine Gruppen.",
+        "es": "Lee la pasarela y cuenta sus luces, las accesibles y sus grupos."
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "light_unreachable",
+      "label": {
+        "en": "Lightify light out of reach",
+        "fr": "Ampoule Lightify injoignable",
+        "de": "Lightify-Lampe nicht erreichbar",
+        "es": "Luz Lightify inaccesible"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "The gateway lost a light: switched off at the wall, unplugged or too far.",
+        "fr": "La passerelle a perdu une ampoule : coupée à l'interrupteur, débranchée ou trop loin.",
+        "de": "Das Gateway hat eine Lampe verloren: am Wandschalter aus, ausgesteckt oder zu weit weg.",
+        "es": "La pasarela perdió una luz: apagada en el interruptor, desenchufada o demasiado lejos."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "label": {
+            "en": "Light",
+            "fr": "Ampoule",
+            "de": "Lampe",
+            "es": "Luz"
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "name",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Light name",
+            "fr": "Nom de l'ampoule",
+            "de": "Name der Lampe",
+            "es": "Nombre de la luz"
+          }
+        }
+      ]
+    },
+    {
+      "key": "light_reachable",
+      "label": {
+        "en": "Lightify light back in reach",
+        "fr": "Ampoule Lightify de nouveau joignable",
+        "de": "Lightify-Lampe wieder erreichbar",
+        "es": "Luz Lightify de nuevo accesible"
+      },
+      "description": {
+        "en": "A light the gateway had lost answers again: power is back.",
+        "fr": "Une ampoule perdue par la passerelle répond de nouveau : le courant est revenu.",
+        "de": "Eine verlorene Lampe antwortet wieder: Der Strom ist zurück.",
+        "es": "Una luz que la pasarela había perdido vuelve a responder: ha vuelto la corriente."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Light",
+            "fr": "Ampoule",
+            "de": "Lampe",
+            "es": "Luz"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "name",
+          "type": "string",
+          "label": {
+            "en": "Light name",
+            "fr": "Nom de l'ampoule",
+            "de": "Name der Lampe",
+            "es": "Nombre de la luz"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "fade_light",
+      "label": {
+        "en": "Fade a Lightify light",
+        "fr": "Fondu d'une ampoule Lightify",
+        "de": "Lightify-Lampe überblenden",
+        "es": "Fundido de una luz Lightify"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Brings a light or a group to a brightness over up to an hour, with an optional white temperature.",
+        "fr": "Amène une ampoule ou un groupe à une luminosité en jusqu'à une heure, avec une température de blanc facultative.",
+        "de": "Bringt eine Lampe oder Gruppe in bis zu einer Stunde auf eine Helligkeit, optional mit Weißtemperatur.",
+        "es": "Lleva una luz o un grupo a un brillo en hasta una hora, con una temperatura de blanco opcional."
+      },
+      "timeout_seconds": 20,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Light or group",
+            "fr": "Ampoule ou groupe",
+            "de": "Lampe oder Gruppe",
+            "es": "Luz o grupo"
+          },
           "required": true
-        }
-      ],
-      "outputs": [
+        },
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "brightness",
+          "type": "number",
+          "label": {
+            "en": "Brightness (%)",
+            "fr": "Luminosité (%)",
+            "de": "Helligkeit (%)",
+            "es": "Brillo (%)"
+          },
+          "description": {
+            "en": "0 switches the light off at the end of the fade.",
+            "fr": "0 éteint l'ampoule à la fin du fondu.",
+            "de": "0 schaltet die Lampe am Ende der Überblendung aus.",
+            "es": "0 apaga la luz al final del fundido."
+          },
+          "required": true,
+          "min": 0,
+          "max": 100,
+          "default": 100
+        },
+        {
+          "key": "fade",
+          "type": "number",
+          "label": {
+            "en": "Fade (seconds)",
+            "fr": "Fondu (secondes)",
+            "de": "Überblendung (Sekunden)",
+            "es": "Fundido (segundos)"
+          },
+          "description": {
+            "en": "Up to 3600. Empty: at once.",
+            "fr": "Jusqu'à 3600. Vide : immédiat.",
+            "de": "Bis 3600. Leer: sofort.",
+            "es": "Hasta 3600. Vacío: inmediato."
+          },
+          "min": 0,
+          "max": 3600
+        },
+        {
+          "key": "temperature",
+          "type": "number",
+          "label": {
+            "en": "White temperature (K)",
+            "fr": "Température de blanc (K)",
+            "de": "Weißtemperatur (K)",
+            "es": "Temperatura de blanco (K)"
+          },
+          "description": {
+            "en": "1900 to 6500, for tunable white lights. Empty: unchanged.",
+            "fr": "De 1900 à 6500, pour les ampoules à blanc réglable. Vide : inchangée.",
+            "de": "1900 bis 6500, für Lampen mit einstellbarem Weiß. Leer: unverändert.",
+            "es": "De 1900 a 6500, para luces de blanco regulable. Vacío: sin cambios."
+          },
+          "min": 1900,
+          "max": 6500
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "lights_overview",
+      "label": {
+        "en": "Lightify lights",
+        "fr": "Ampoules Lightify",
+        "de": "Lightify-Lampen",
+        "es": "Luces Lightify"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "The lights of a group at a glance, those out of reach first, and all on or off in one tap.",
+        "fr": "Les ampoules d'un groupe d'un coup d'œil, les injoignables d'abord, et tout allumer ou éteindre.",
+        "de": "Die Lampen einer Gruppe auf einen Blick, nicht erreichbare zuerst, und alle an oder aus.",
+        "es": "Las luces de un grupo de un vistazo, las inaccesibles primero, y encender o apagar todo."
+      },
+      "icon": "sun",
+      "action_timeout_seconds": 30,
+      "settings": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Group",
+            "fr": "Groupe",
+            "de": "Gruppe",
+            "es": "Grupo"
+          },
+          "description": {
+            "en": "A Lightify group. Empty: every light of the gateway.",
+            "fr": "Un groupe Lightify. Vide : toutes les ampoules de la passerelle.",
+            "de": "Eine Lightify-Gruppe. Leer: alle Lampen des Gateways.",
+            "es": "Un grupo Lightify. Vacío: todas las luces de la pasarela."
+          },
+          "required": false
+        },
+        {
+          "key": "show_lights",
+          "type": "boolean",
+          "label": {
+            "en": "Show the lights",
+            "fr": "Afficher les ampoules",
+            "de": "Lampen anzeigen",
+            "es": "Mostrar las luces"
+          },
+          "required": false,
+          "default": true
+        },
+        {
+          "key": "show_buttons",
+          "type": "boolean",
+          "label": {
+            "en": "Show the buttons",
+            "fr": "Afficher les boutons",
+            "de": "Schaltflächen anzeigen",
+            "es": "Mostrar los botones"
+          },
+          "required": false,
+          "default": true
+        }
+      ]
     }
   ]
 }

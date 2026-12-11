@@ -1,45 +1,69 @@
 // -----------------------------------------------------------------------------
-// Integration configuration.
-//
-// The configuration is filled in by the user in Gladys, from the `config_schema`
-// declared in `gladys-assistant-integration.json`. The SDK fetches it for you
-// (`gladys.getConfig()`) and notifies you of every change through
-// `gladys.onConfigUpdated()`.
-//
-// This module only provides defaults and normalizes the received object, so the
-// rest of the code never has to deal with `undefined`.
+// Integration configuration: defaults (they mirror the `default` values of the
+// manifest `config_schema`, see test/manifest.test.js) and normalization, so
+// the rest of the code never deals with strings, blanks or `undefined`.
 // -----------------------------------------------------------------------------
 
-// Defaults: they MUST stay consistent with the `default` values declared in the
-// `config_schema` of the manifest.
+import { PORT } from './protocol.js';
+
+export const LANGUAGES = ['en', 'fr', 'de', 'es'];
+export const INTERVALS = ['5', '10', '30', '60'];
+export const TRANSITIONS = ['0', '0.5', '1', '2', '5'];
+
 export const DEFAULT_CONFIG = {
-  latitude: 48.8566, // Paris
-  longitude: 2.3522,
-  unit: 'celsius', // 'celsius' | 'fahrenheit'
-  // Seconds between two reads of the polled sensors. Gladys polls at most once
-  // a minute: slower intervals are applied by skipping polls (see
-  // createPoller in src/devices/index.js).
-  poll_frequency: 300,
-  // Reserved key (NOT in config_schema): because the manifest declares both
-  // 'local' and 'cloud' in its `transports` field, Gladys shows a standard
-  // "Prefer the local connection" toggle and sends the user's choice here.
-  // Read-only for the integration; defaults to true.
-  GLADYS_PREFER_LOCAL: true,
+  host: '',
+  interval: '10',
+  import_groups: true,
+  groups: '',
+  transition: '0.5',
+  language: 'fr',
 };
 
+const HOST = /^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,251}[a-zA-Z0-9])?$/;
+
+function parseHost(raw) {
+  const host = typeof raw === 'string' ? raw.trim() : '';
+  return HOST.test(host) ? host : '';
+}
+
 /**
- * Merge the user config with the defaults.
- * @param {Record<string, unknown>} raw config returned by the SDK
+ * The groups to import: empty means every group; otherwise group numbers or
+ * names, separated by commas (names compared without case).
+ */
+export function parseGroupFilter(raw) {
+  const entries = (typeof raw === 'string' ? raw : '')
+    .split(/[,;\n]/)
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  return entries.length === 0 ? null : entries.map((entry) => entry.toLowerCase());
+}
+
+/** Whether a group passes the filter. */
+export function groupWanted(filter, group) {
+  return (
+    filter === null ||
+    filter.includes(String(group.number)) ||
+    filter.includes(group.name.toLowerCase())
+  );
+}
+
+/**
+ * @param {Record<string, unknown>} raw the configuration returned by the SDK
  */
 export function normalizeConfig(raw = {}) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const pick = (key, list) =>
+    list.includes(String(source[key])) ? String(source[key]) : DEFAULT_CONFIG[key];
+  const hostText = typeof source.host === 'string' ? source.host.trim() : '';
+  const host = parseHost(hostText);
   return {
-    ...DEFAULT_CONFIG,
-    ...raw,
-    // Force the types: config may arrive as strings from a form.
-    latitude: Number(raw.latitude ?? DEFAULT_CONFIG.latitude),
-    longitude: Number(raw.longitude ?? DEFAULT_CONFIG.longitude),
-    poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
-    // The preference is a boolean; anything but an explicit false means true.
-    GLADYS_PREFER_LOCAL: raw.GLADYS_PREFER_LOCAL !== false,
+    host,
+    invalidHost: hostText !== '' && host === '',
+    port: PORT,
+    intervalSeconds: Number(pick('interval', INTERVALS)),
+    importGroups: ![false, 'false'].includes(source.import_groups),
+    groupFilter: parseGroupFilter(source.groups),
+    transition: Number(pick('transition', TRANSITIONS)),
+    language: LANGUAGES.includes(source.language) ? source.language : DEFAULT_CONFIG.language,
   };
 }
